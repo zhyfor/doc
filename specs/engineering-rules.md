@@ -124,6 +124,17 @@
 6. 发布基线：`npm pack` 生成 `.tgz` 上传 GitHub Release → `npm publish --access public` → GitHub 加 topic `dsh-plugin` → 仓库满 1 天后向 `awesome-dsh-plugin` 提交 `data/plugins/<owner>__<repo>.yml`（含 `url`、`name`、`category`、中英 `description`，有 tarball 则写）。
 7. 插件清单归 `PROJECT_INDEX.md` 与 `repos.yaml`；本文件只保留发布最低规则。
 
+## 11. AI 模型接入
+
+新项目、脚本或服务需要 LLM 能力时，优先接入本机 Open WebUI 统一网关，不重复配置各厂商 Key。
+
+- **入口**：`http://127.0.0.1:8095/api`；容器内用 `http://host.docker.internal:8095/api`。OpenAI 兼容（`/models`、`/chat/completions`）。
+- **鉴权**：`Authorization: Bearer $OPENWEBUI_API_KEY`；Key 只放项目 `.env`（权限 600、已被 gitignore），不写进代码、文档或命令历史。
+- **模型清单**以网关 `/api/models` 为准，不在接入方硬编码厂商模型表；新增或更换上游只改 `personalCloud/task/open-webui/.env` 的 `OPENAI_API_BASE_URLS` / `OPENAI_API_KEYS`，再 `docker compose up -d`，接入方无需改动。
+- **Key 轮换**：Open WebUI 一个账号只有一把 API Key，重新生成会使旧 Key 立即失效，须同步所有使用方。
+- **例外**：网关不具备所需能力（如网关不支持的工具调用、私有部署、离线场景）时可直连厂商，但须在项目 README 写明原因和 Key 来源。
+- 端口与入口登记见 `personalCloud/doc/service-ports.md`（8095）。
+
 ## 验收方式
 
 - 改动用 `git diff` 自检：只包含本任务内容，无顺手重构、无伪造来源。
@@ -131,7 +142,8 @@
 - 数据库改动只能在新建的独立库/账号上验证，不触碰生产依赖容器。
 - 列表接口有分页、默认过滤、稳定排序和明确上限；性能方案有用户确认记录。
 - DSH 插件在隔离环境完成 `npm pack --dry-run` / `npm test`，发布步骤与仓库清单已同步。
+- 新增 AI 模型接入默认指向 Open WebUI 网关；直连厂商须在项目 README 写明原因。
 
 ## 失效条件
 
-- 工作区根、私有脚手架仓库、数据库拓扑或 DSH 市场流程变更时同步修订；已废弃规则随一次提交删除，不保留“历史说明”。
+- 工作区根、私有脚手架仓库、数据库拓扑、DSH 市场流程或 Open WebUI 网关入口变更时同步修订；已废弃规则随一次提交删除，不保留“历史说明”。
