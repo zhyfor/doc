@@ -22,7 +22,26 @@
 - 每 10 个工具步或每阶段汇报一次；连续 10 步无新增可验证证据即写交接并换会话；环境问题一次排查不超过两轮，只读时立即报告。
 - 紧急故障、单文件低风险小修、纯查询诊断、用户明确要求跳过计划可不走三阶段，须说明原因；产生持久改动仍要更新文档和索引。
 
-## 2. 计划文档规范
+## 2. 交接协议（多 AI 接力）
+
+跨 AI、跨会话接力时，用交接包把意图、计划、状态显式落盘，避免「下一会话从零猜上下文」。骨架工具在 [`personalCloud/workspace/scripts/handoff.py`](../../personalCloud/workspace/scripts/handoff.py)，用法：
+
+```bash
+./scripts/handoff.py init <repo> <task-id>   # 生成骨架；已存在只补缺失文件，不覆盖 state.json
+./scripts/handoff.py check <repo> <task-id>  # 校验：FAIL 退出码 1，PASS 退出码 0
+./scripts/handoff.py next <repo> <task-id>   # 打印下一角色 + must_read 清单
+```
+
+- 位置：`<repo>/handoff/<task-id>/`，与 `plans/` 平级；目录整体进 `<repo>/.git/info/exclude`（不污染跟踪的 `.gitignore`）。
+- 结构：`state.json` + `00-intent.md` + `01-plan.md` + `02-reviews/` + `03-execution.md` + `04-verify.md`。
+- `state.json` 骨架：`task`、`stage`、`owner{role,model,ide}`、`next{role,must_read}`、`contract{goal,acceptance,constraints}`、`blockers`、`excluded`、`receipts`、`notes`。
+- `check` 三条硬规则：① 必填四项（`task`、`stage`、`owner`、`next`）存在且非空；② `stage` 必须命中枚举 `plan|review|execute|verify|done`；③ 角色分离——`owner.role` 不得等于 `receipts` 最近一条的 `role`（`receipts` 为空跳过），`model` 为空仅告警不拦截；显式 `allowSameActor: true` 可豁免并计入提示。
+- `next` 路由：`plan→reviewer`、`review→implementer`、`execute→verifier`、`verify→done`、`done` 打印「已结束」；`verify` 时 `receipts` 最近一条 `verdict: fail` 则回退 `implementer`，`must_read` 固定 `04-verify.md`。
+- 角色分离是协议铁律：`planner` 只写 `00/01`，`reviewer` 只写 `02`，`implementer` 只写 `03`，`verifier` 只写 `04`；`owner.role` 必须与上一角色不同。
+- 接力会话开工先 `check`、收工前 `next`，把 `state.json` 更新到当前阶段；`receipts` 追加 `{role, model, ide, stage, verdict, at}`。
+- `init` 是骨架工具：幂等补文件、不覆盖 `state.json`、`--dry-run` 只打印不落盘；协议本体（谁写什么、怎么路由）由本节定义，工具不承载协议。
+
+## 3. 计划文档规范
 
 - 格式（frontmatter 三键、`## 改动记录`、状态枚举）见 `documentation-rules.md` §4；正文只写目标、范围、改动位置、实施步骤、验收、回滚，背景与复盘放 `archive/`。
 - 大功能 / 新组件计划必须写明「选型结论」：选了什么轮子或为何自研（见 `engineering-rules.md` §3）。
@@ -31,7 +50,7 @@
 - 篇幅默认 ≤200 行；确需保留交接证据时正文加 `## 篇幅说明`（原因、必留段落、可压缩位置），上限放宽到 400 行。
 - 门禁：目标仓有文档改动时提交前跑 `./scripts/check.sh --repo <repo>`，失败不得提交；行数超限默认 WARN，`--strict` 才失败；不得用自动改文件绕过检查；检查输出路径以 `/home/zh/www` 为基准；每日巡检由 `scripts/docs-watch.sh --once` 负责，仅失败时通知。
 
-## 3. 两层授权与开工模板
+## 4. 两层授权与开工模板
 
 | 层 | 作用 | 不含义 |
 |---|---|---|
@@ -53,7 +72,7 @@ test -w . && echo writable || echo READONLY
 
 未授权或不可写时立即停止，报告路径、原因和需确认事项；不得复制仓库到 `/tmp` 绕过。
 
-## 4. 越界与扩展
+## 5. 越界与扩展
 
 ```text
 越界仓库：<path>
@@ -65,7 +84,7 @@ test -w . && echo writable || echo READONLY
 
 得到明确确认后再改；确认只对本次任务有效。多个仓的改动不得合并成一个提交。
 
-## 5. 分支、提交与脏工作区
+## 6. 分支、提交与脏工作区
 
 - 默认分支以 `repos.yaml` 的 `default_branch` 为准；非默认分支时先列当前分支、未合并提交、是否已推送，等用户选择。
 - 禁止自动 merge、`push --force`、删除未提交改动；非快进时允许 `git pull --rebase origin <默认分支>` 后重推，rebase 冲突才停下报告。
@@ -73,7 +92,7 @@ test -w . && echo writable || echo READONLY
 - 提交前逐仓 `git status --short`；只提交本任务文件，无关 dirty 保持原状并报告；`.bak` 等临时文件不入库；提交信息用 `type(scope): 摘要`。
 - 收尾输出每仓分支、commit、push 结果、测试结果、剩余 dirty，以及「需要你执行」清单（无则写「无」）。
 
-## 6. 排查顺序
+## 7. 排查顺序
 
 1. **先定边界**：目标、非目标、可改文件、完成标准；只查当前请求链路，官方包/三方插件是最后手段。
 2. **先当黑盒**：错误信息 → 进程/端口/容器/认证 → 请求 URL/头/参数/状态码/耗时 → 资源与最近部署 → `git log`/`git status` 取证，先不读业务源码。
@@ -82,7 +101,7 @@ test -w . && echo writable || echo READONLY
 5. **高风险先确认**：接口语义变化、缓存/并发/批处理/超时/降级、跨模块改造、临时绕过或新依赖、重启生产服务——先给方案、影响和回滚，确认后执行并复测。
 6. **四句话后停止取证**：能说清「现象、根因证据、修复动作、验证方式」四句话即锁结论并进入交付，不再补读源码/日志/外部文档；结论后 ≤10 步内交付（改代码/写文档/给命令），不重复调查。长任务预计 >2 分钟的后台 job 每 60–120 秒给一条进度行（日志路径 + 当前阶段）；跨会话交接固定 3 行（已完成/未完成/下一步）。
 
-### 6.1 环境/沙箱类问题
+### 7.1 环境/沙箱类问题
 
 - 先读 DSH 会话头：`permission/preset`、`sandbox/mode`、`approval/policy`、`header.cwd`；再看 `~/.dsh/profiles/*/cordis.patch.yml` 与 `@deepseek-ai/dsh-base/cordis.patch.yml`，最后查项目规则和业务代码。
 - `workspace-write` 下写根是会话 cwd；cwd 外（父仓 `.git`、`~/.dsh`、其他仓）只读是沙箱边界，不是宿主挂载，不能据此推断宿主机只读。
@@ -102,13 +121,13 @@ test -w . && echo writable || echo READONLY
 需要你确认：
 ```
 
-## 7. 收尾与上下文
+## 8. 收尾与上下文
 
 - 压缩或换会话后以磁盘文件、git 状态为准；同目标连续 10 步无新证据或同方案连续 2 次失败，写交接并停下；会话层级最多 2 层。
 - 改代码、配置、脚本或运行时规则的任务，提交前由实施会话自检（测试、门禁、真实入口回放）；**不自动派发**核验——需要独立核验时由用户 `/V`（执行核验）或明确要求后，主会话再按 `change-verify` 技能派发：只核执行结果（行为与生效性），主会话只派发与收敛、一次改动只派 1 个核验会话、默认 1 轮、报告 ≤15 行、只核 diff + 验收命令 + 计划条目且禁全仓翻查；高风险改动在派单 prompt 显式写 `verify-again` 可加 1 个核验会话/1 轮，并须在提交说明写理由；核验态的工具调用与输出上限由 `dsh-context-guard` ≥ 0.5.0 按标题 `V：`/`TODO：V：` 强制执行（默认 25 提醒 / 40 硬拒 / 单轮 20000 字符），提示词与技能不重复数字；核验会话不修代码与配置文件（计划文档除外：目标在 `plans/` 目录下 `.md` 或文件名 `PLAN-*.md` 可就地修订），P0/P1 停手上报，代码修复回实施会话；结论、遗留风险与开销写入任务计划的 `## 核验记录`；P0/P1 未解决不交付（用户明确放行的例外须记入报告）。纯文档与规范文本改动不做执行核验，由计划会话自查；需要独立复核时用 `/VP`（标题 `V：计划：…`，不写快照，可反复审），同样不自动触发。两个核验技能均由 `dsh-workflow-shortcuts` ≥ 0.4.0 内置注册，入口与硬拦需配套安装。
 - 收尾前更新 `PROJECT_INDEX.md`、`repos.yaml` 和目标仓文档；测试结束停服务、清端口和进程，报告资源回收依据；脚本化创建实施会话按 [`dsh-session-automation.md`](../../personalCloud/doc/dsh-session-automation.md) 执行。
 
-### 7.1 度量（R1）
+### 8.1 度量（R1）
 
 只做事后审计，不作运行时硬拦（token 与 active 只能事后算）。四个指标口径固定：
 
