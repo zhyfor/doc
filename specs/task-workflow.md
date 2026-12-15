@@ -40,6 +40,7 @@
 - 角色分离是协议铁律：`planner` 只写 `00/01`，`reviewer` 只写 `02`，`implementer` 只写 `03`，`verifier` 只写 `04`；`owner.role` 必须与上一角色不同。
 - 接力会话开工先 `check`、收工前 `next`，把 `state.json` 更新到当前阶段；`receipts` 追加 `{role, model, ide, stage, verdict, at}`。
 - `init` 是骨架工具：幂等补文件、不覆盖 `state.json`、`--dry-run` 只打印不落盘；协议本体（谁写什么、怎么路由）由本节定义，工具不承载协议。
+- 自动化流转：层1（提示词自动化）三平台通用——短命令提示词唯一权威源在 dsh-workflow-shortcuts `scripts/templates/`，有修改时必须同步执行 `install-shortcuts.sh`；层2（index.js 自动 init）只覆盖 dsh——计划落盘时自动派生 task-id 并跑 `handoff.py init`，自动 init 失败时 fallback 到提示词层。
 
 ## 3. 计划文档规范
 
