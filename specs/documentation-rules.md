@@ -108,6 +108,9 @@ scope: /home/zh/www
 - 行数超限默认 `WARN`；计划含 `## 篇幅说明` 且 ≤400 行时不报 WARN；`--strict` 才返回失败。
 - `--slim` 只列 `[SLIM]` 超限清单与 doc-slim 步骤、不改文件，超限时退出码 1；精简后仍用 `--strict` 复核。
 - `scripts/docs-watch.sh` 每日只读巡检，失败才通知；不自动改文档。
-- 批量规范化：`./scripts/plan-tool.py normalize <仓>...` 修正计划 frontmatter（只留三键、`created_at` 取 git 首次提交）与 H1 / `## 改动记录`；`relink <仓>...` 按 git 重命名记录改写被移动文档的 md 引用（跳过 archive）。两者都支持 `--dry-run`，改完仍用 `check.sh --strict` 复核。
+- 计划审计：`./scripts/plan-tool.py audit <仓>` 只读输出活跃/归档统计、状态、时间、dirty 与元数据异常；状态字段不替代完成证据。
+- 分组归档：`./scripts/plan-tool.py organize <仓> --manifest <映射.json> --dry-run` 预演显式移动，确认后去掉 `--dry-run`；只处理 `plans/` 内的 `PLAN*.md` / `HANDOFF*.md`，dirty/untracked 内容不暂存。
+- 迁移修链：`./scripts/plan-tool.py relink <仓>... --manifest <映射.json> --dry-run` 按映射修正活动引用，显式映射优先于 Git rename，归档正文跳过；跨仓时映射顶层以 `repo` 指定来源仓，且只扫描显式传入的已授权仓。保留 `--map 旧=新`，`normalize <仓>...` 行为不变。
+- 上述命令改完必须逐仓运行 `./scripts/check.sh --repo <仓>`；完整确认与提交流程见 [`plan-maintenance`](../../personalCloud/skills/plan-maintenance/SKILL.md)，不自动提交或推送。
 - 检查策略只有 `scripts/docs-policy.json` 一份；各仓不再放 `docs-policy.json`。
 - 过渡期已有普通文档的 `audience` / `status` 可暂留，检查器切换后统一移除。
