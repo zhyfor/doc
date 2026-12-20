@@ -10,7 +10,7 @@
 ```
 
 - 讨论：只读代码、配置、git 状态，输出方案、边界、风险、待确认项。既定流程 bugfix 可顺手完成并同步 README/STATUS/PROJECT_INDEX（`/D` 除外）；新功能、新命令、新增运行时规则必须走计划 + 实施；复杂改动先出计划等确认。
-- 计划：单仓写 `<repo>/plans/PLAN-<主题>.md`，跨仓写 `personalCloud/plans/doc/PLAN-<主题>.md`（格式见 `documentation-rules.md` §4）；写完即停，下一步给用户 `/G <绝对路径>`。
+- 计划：单仓写 `<repo>/plans/PLAN-<主题>.md`，跨仓写 `personalCloud/plans/<组>/PLAN-<主题>.md`（分组与格式见 `documentation-rules.md` §4）；写完即停，下一步给用户 `/G <绝对路径>`。
 - 实施：只读计划与必要代码；编辑前确认目标仓和写权限；不重新开放式探索。
 
 硬约束：
